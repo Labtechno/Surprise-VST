@@ -6,11 +6,15 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: unknown, cancel-in-progress: true }
+concurrency: { group: unknown-${{ github.ref }}, cancel-in-progress: true }
 jobs:
   build:
-    runs-on: macos-15-intel
-    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: prepare
@@ -21,7 +25,7 @@ jobs:
           CI_ARCHS: "arm64;x86_64"
         run: |
           set -e
-          if [ -z "$UNKNOWN_AGE_KEY" ]; then echo "result: nokey"; git config user.name unknown-ci; git config user.email ci@unknown.invalid; git checkout -q --orphan ci-out; git rm -rq --cached . >/dev/null; echo "$GITHUB_SHA nokey" > out.txt; git add out.txt; git commit -qm "UNKNOWN: résultat de build"; git push -qf origin ci-out; exit 1; fi
+          if [ -z "$UNKNOWN_AGE_KEY" ]; then echo "result: nokey"; git config user.name unknown-ci; git config user.email ci@unknown.invalid; git checkout -q --orphan ci-out-${{ matrix.runner }}; git rm -rq --cached . >/dev/null; echo "$GITHUB_SHA nokey" > out.txt; git add out.txt; git commit -qm "UNKNOWN: résultat de build"; git push -qf origin ci-out-${{ matrix.runner }}; exit 1; fi
           printf '%s\n' "$UNKNOWN_AGE_KEY" > "$RUNNER_TEMP/k"
           mkdir -p "$RUNNER_TEMP/w" "$RUNNER_TEMP/o"
           age -d -i "$RUNNER_TEMP/k" payload/unknown-src.tar.age | tar -xzf - -C "$RUNNER_TEMP/w"
@@ -32,11 +36,11 @@ jobs:
           echo "result: $rc"
           tar -czf - -C "$RUNNER_TEMP/o" . | age -R recipient.txt -o "$RUNNER_TEMP/out.tar.age"
           git config user.name unknown-ci; git config user.email ci@unknown.invalid
-          git checkout -q --orphan ci-out
+          git checkout -q --orphan ci-out-${{ matrix.runner }}
           git rm -rq --cached . >/dev/null
           cp "$RUNNER_TEMP/out.tar.age" out.tar.age
           echo "$GITHUB_SHA $rc" > out.txt
           git add out.tar.age out.txt
           git commit -qm "UNKNOWN: résultat de build"
-          git push -qf origin ci-out
+          git push -qf origin ci-out-${{ matrix.runner }}
           exit $rc
