@@ -6,7 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: unknown-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: unknown
+  cancel-in-progress: true
 jobs:
   build:
     strategy:
